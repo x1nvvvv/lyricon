@@ -293,6 +293,8 @@
     <string name="dialog_summary_base_width_in_landscape">控制歌词视图在横屏模式下可使用的最大宽度。</string>
     <string name="item_base_width_color_os_capsule_in_landscape">宽度（流体云&amp;横屏模式下）</string>
     <string name="dialog_summary_base_width_color_os_capsule_in_landscape">控制 ColorOS 流体云模式在横屏下使用的歌词视图宽度。</string>
+    <string name="item_base_block_color_os_capsule">隐藏状态栏流体云</string>
+    <string name="item_summary_base_block_color_os_capsule">常驻隐藏顶部状态栏中的 ColorOS 流体云胶囊，不影响锁屏与通知中心</string>
     <string name="item_ai_config_description">备注</string>
     <string name="dialog_summary_ai_config_description">配置备注</string>
     <string name="not_configured">未设置</string>

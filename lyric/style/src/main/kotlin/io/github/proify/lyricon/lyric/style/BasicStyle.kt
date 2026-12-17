@@ -42,6 +42,7 @@ data class BasicStyle(
 
     private var widthInColorOSCapsuleMode: Float = Defaults.WIDTH_IN_COLOROS_CAPSULE_MODE,
     private var widthInColorOSCapsuleModeLand: Float = Defaults.WIDTH_IN_COLOROS_CAPSULE_MODE_LAND,
+    var blockColorOsCapsule: Boolean = Defaults.BLOCK_COLOROS_CAPSULE,
 
     var margins: RectF = Defaults.MARGINS,
     var paddings: RectF = Defaults.PADDINGS,
@@ -62,7 +63,7 @@ data class BasicStyle(
     ) : AbstractStyle(), Parcelable {
 
     fun getAutoWidth(isLand: Boolean, isOplusCapsuleShowing: Boolean): Float {
-        if (isOplusCapsuleShowing) return getWidthInColorOSCapsuleMode(isLand)
+        if (isOplusCapsuleShowing && !blockColorOsCapsule) return getWidthInColorOSCapsuleMode(isLand)
         return getWidth(isLand)
     }
 
@@ -123,6 +124,10 @@ data class BasicStyle(
         widthInColorOSCapsuleModeLand = preferences.getFloat(
             "lyric_style_base_width_in_coloros_capsule_mode_in_landscape",
             Defaults.WIDTH_IN_COLOROS_CAPSULE_MODE_LAND
+        )
+        blockColorOsCapsule = preferences.getBoolean(
+            "lyric_style_base_block_coloros_capsule",
+            Defaults.BLOCK_COLOROS_CAPSULE
         )
 
         margins = json.safeDecode<RectF>(
@@ -211,6 +216,7 @@ data class BasicStyle(
             "lyric_style_base_width_in_coloros_capsule_mode_in_landscape",
             widthInColorOSCapsuleModeLand
         )
+        editor.putBoolean("lyric_style_base_block_coloros_capsule", blockColorOsCapsule)
 
         editor.putString("lyric_style_base_margins", margins.toJson())
         editor.putString("lyric_style_base_paddings", paddings.toJson())
@@ -239,6 +245,7 @@ data class BasicStyle(
 
         const val WIDTH_IN_COLOROS_CAPSULE_MODE: Float = 70f
         const val WIDTH_IN_COLOROS_CAPSULE_MODE_LAND: Float = 70f
+        const val BLOCK_COLOROS_CAPSULE: Boolean = false
 
         val MARGINS: RectF = RectF()
         val PADDINGS: RectF = RectF()

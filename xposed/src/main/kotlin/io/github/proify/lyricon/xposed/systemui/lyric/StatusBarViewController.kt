@@ -33,6 +33,7 @@ import io.github.proify.lyricon.statusbarlyric.gesture.GestureType
 import io.github.proify.lyricon.xposed.logger.YLog
 import io.github.proify.lyricon.xposed.systemui.hook.ClockViewFinder
 import io.github.proify.lyricon.xposed.systemui.hook.OplusCapsuleHooker
+import io.github.proify.lyricon.xposed.systemui.hook.OplusFluidCloudBlocker
 import io.github.proify.lyricon.xposed.systemui.hook.StatusBarColorMonitor
 import io.github.proify.lyricon.xposed.systemui.lyric.LyricViewController.isPlaying
 import io.github.proify.lyricon.xposed.systemui.lyric.control.LyricControlPopup
@@ -91,6 +92,7 @@ class StatusBarViewController(
 
     // --- 生命周期与初始化 ---
     fun onCreate() {
+        OplusFluidCloudBlocker.registerStatusBarRoot(statusBarView)
         statusBarView.addOnAttachStateChangeListener(statusBarAttachListener)
         statusBarView.viewTreeObserver.addOnGlobalLayoutListener(onGlobalLayoutListener)
         lyricView.addOnAttachStateChangeListener(lyricAttachListener)

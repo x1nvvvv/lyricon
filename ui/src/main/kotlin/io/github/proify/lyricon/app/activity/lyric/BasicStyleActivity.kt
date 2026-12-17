@@ -226,6 +226,20 @@ class BasicLyricStyleActivity : AbstractLyricActivity() {
                         },
                     )
                     if (Utils.isOPlus) {
+                        var isBlockColorOsCapsule by rememberBooleanPreference(
+                            preferences,
+                            "lyric_style_base_block_coloros_capsule",
+                            BasicStyle.Defaults.BLOCK_COLOROS_CAPSULE
+                        )
+                        SwitchPreference(
+                            checked = isBlockColorOsCapsule,
+                            onCheckedChange = { isBlockColorOsCapsule = it },
+                            startAction = {
+                                IconActions(painterResource(R.drawable.ic_visibility_off))
+                            },
+                            title = stringResource(R.string.item_base_block_color_os_capsule),
+                            summary = stringResource(R.string.item_summary_base_block_color_os_capsule),
+                        )
                         DoubleInputPreference(
                             preferences = preferences,
                             key = "lyric_style_base_width_in_coloros_capsule_mode",

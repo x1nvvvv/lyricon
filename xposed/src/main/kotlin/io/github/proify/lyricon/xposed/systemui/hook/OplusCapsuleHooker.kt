@@ -43,10 +43,15 @@ object OplusCapsuleHooker {
     private var currentHook: SetVisibilityMethodHook? = null
 
     @SuppressLint("PrivateApi")
-    fun isSupportCapsule(classLoader: ClassLoader): Boolean = try {
-        classLoader.loadClass("com.android.systemui.plugins.statusbar.CapsulePlugin") != null
-    } catch (_: Exception) {
-        false
+    fun isSupportCapsule(classLoader: ClassLoader): Boolean =
+        listOf("CapsulePlugin", "SeedlingPlugin").any { name ->
+            runCatching {
+                classLoader.loadClass("com.android.systemui.plugins.statusbar.$name")
+            }.isSuccess
+        }
+
+    fun refreshState() {
+        currentHook?.refreshState()
     }
 
     fun initialize(module: XposedModule, classLoader: ClassLoader) {
@@ -67,8 +72,12 @@ object OplusCapsuleHooker {
             module.hook(setVisibilityMethod)
                 .intercept(object : XposedInterface.Hooker {
                 override fun intercept(chain: XposedInterface.Chain): Any? {
-                    chain.proceed()
                     val view = chain.thisObject as View
+                    val visibility = chain.args[0] as Int
+                    val overrideVisibility =
+                        OplusFluidCloudBlocker.interceptSetVisibility(view, visibility)
+                    if (overrideVisibility == null) chain.proceed()
+                    else chain.proceed(arrayOf(overrideVisibility))
                     hook.afterSetVisibility(view)
                     return null
                 }
@@ -79,8 +88,8 @@ object OplusCapsuleHooker {
     fun unregisterListener(listener: CapsuleStateChangeListener): Boolean =
         listeners.remove(listener)
 
-    private fun triggerEvent() {
-        if (lastIsShowing != null && lastIsShowing == isShowing) return
+    private fun triggerEvent(force: Boolean = false) {
+        if (!force && lastIsShowing == isShowing) return
 
         lastIsShowing = isShowing
         listeners.forEach { it.onColorOsCapsuleVisibilityChanged(isShowing) }
@@ -128,11 +137,34 @@ object OplusCapsuleHooker {
                 val ref = iterator.next().get()
                 if (ref == null) {
                     iterator.remove()
-                } else if (ref.isVisible) {
+                } else if (ref.isVisible && !OplusFluidCloudBlocker.isInKeyguard(ref) &&
+                    hasVisibleMainContainer(ref)
+                ) {
                     visibleFound = true
                 }
             }
             return visibleFound
+        }
+
+        private fun hasVisibleMainContainer(view: View): Boolean {
+            var parent = view.parent as? View
+            while (parent != null) {
+                if (OplusFluidCloudBlocker.isMainContainer(parent)) return parent.isVisible
+                parent = parent.parent as? View
+            }
+            return true
+        }
+
+        private fun cancelPendingHide() {
+            pendingHideRunnable?.let { handler.removeCallbacks(it) }
+            pendingHideRunnable = null
+        }
+
+        fun refreshState() {
+            cancelPendingHide()
+            isShowing = !OplusFluidCloudBlocker.isBlocking &&
+                anyVisible(capsuleContainers) && anyVisible(capsuleViews)
+            triggerEvent(force = true)
         }
 
         /**
@@ -140,14 +172,21 @@ object OplusCapsuleHooker {
          * 在 re-initialize / unhook 时调用，防止旧回调基于过期状态运行。
          */
         fun cleanup() {
-            pendingHideRunnable?.let { handler.removeCallbacks(it) }
-            pendingHideRunnable = null
+            cancelPendingHide()
             capsuleViews.clear()
             capsuleContainers.clear()
         }
 
         fun afterSetVisibility(view: View) {
             val name = view.javaClass.getSimpleName()
+            val isCapsuleChild = name == "CapsuleContainer" || name == "CapsuleView"
+            if (!isCapsuleChild && !OplusFluidCloudBlocker.isMainContainer(view)) return
+            if (Looper.myLooper() != handler.looper) {
+                handler.post { afterSetVisibility(view) }
+                return
+            }
+            if (OplusFluidCloudBlocker.isInKeyguard(view)) return
+            if (isCapsuleChild) OplusFluidCloudBlocker.discoverContainerFromChild(view)
 
             when (name) {
                 "CapsuleContainer" -> {
@@ -157,18 +196,20 @@ object OplusCapsuleHooker {
                 "CapsuleView" -> {
                     trackView(capsuleViews, view)
                 }
+            }
 
-                else -> {
-                    return
-                }
+            if (OplusFluidCloudBlocker.isBlocking) {
+                cancelPendingHide()
+                isShowing = false
+                triggerEvent()
+                return
             }
 
             val newShowing = anyVisible(capsuleContainers) && anyVisible(capsuleViews)
 
             if (newShowing) {
                 // 流体云可见：立即生效，取消待执行的隐藏
-                pendingHideRunnable?.let { handler.removeCallbacks(it) }
-                pendingHideRunnable = null
+                cancelPendingHide()
                 isShowing = true
                 triggerEvent()
             } else if (isShowing) {
@@ -178,8 +219,7 @@ object OplusCapsuleHooker {
                 val containerStillVisible = anyVisible(capsuleContainers)
                 if (!containerStillVisible) {
                     // Container 已隐藏，立即生效
-                    pendingHideRunnable?.let { handler.removeCallbacks(it) }
-                    pendingHideRunnable = null
+                    cancelPendingHide()
                     isShowing = false
                     triggerEvent()
                 } else if (pendingHideRunnable == null) {
@@ -187,7 +227,8 @@ object OplusCapsuleHooker {
                     val runnable = Runnable {
                         pendingHideRunnable = null
                         // 再次确认，防止在延迟期间又有新胶囊变为可见
-                        val stillShowing = anyVisible(capsuleContainers) && anyVisible(capsuleViews)
+                        val stillShowing = !OplusFluidCloudBlocker.isBlocking &&
+                            anyVisible(capsuleContainers) && anyVisible(capsuleViews)
                         isShowing = stillShowing
                         triggerEvent()
                     }

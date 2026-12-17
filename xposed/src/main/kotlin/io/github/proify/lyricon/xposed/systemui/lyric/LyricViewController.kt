@@ -16,6 +16,7 @@ import io.github.proify.lyricon.subscriber.ActivePlayerListener
 import io.github.proify.lyricon.subscriber.ProviderInfo
 import io.github.proify.lyricon.xposed.logger.YLog
 import io.github.proify.lyricon.xposed.systemui.hook.OplusCapsuleHooker
+import io.github.proify.lyricon.xposed.systemui.hook.OplusFluidCloudBlocker
 import io.github.proify.lyricon.xposed.systemui.lyric.StatusBarViewManager.MAIN_LOOPER
 import io.github.proify.lyricon.xposed.systemui.util.NotificationCoverHelper
 import java.io.File
@@ -195,6 +196,7 @@ object LyricViewController : ActivePlayerListener,
      * @param style 新的歌词样式配置
      */
     fun applyConfigurationUpdate(style: LyricStyle) {
+        OplusFluidCloudBlocker.setBlocked(style.basicStyle.blockColorOsCapsule)
         updateAllControllers { updateLyricStyle(style) }
         LyricDataHub.reprocessCurrentSong()
     }
